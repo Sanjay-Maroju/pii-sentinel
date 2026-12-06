@@ -20,8 +20,18 @@ System layers (implemented incrementally across phases):
    Generates summary statistics (`ScanSummary`), JSON reports, and CSV reports exclusively from `SafeFinding` objects, with bounded UTF-8 file writing under `reports/`.
 7. **Command-Line Interface Layer (`pii_sentinel.cli`, `pii_sentinel.__main__`)** *(Phase 6 — Implemented)*
    Provides an `argparse` CLI (`python -m pii_sentinel` / `pii-sentinel`) over the core and reporting pipelines without duplicating detection, validation, masking, or serialization logic.
-8. **Streamlit UI Layer** *(Future Phase)*
-   Provides an interactive web interface over the core and reporting engines.
+8. **Streamlit Dashboard Layer (`app.py`, `pii_sentinel.dashboard`)** *(Phase 7 — Implemented)*
+   Provides an interactive web UI over the core and reporting engines. `pii_sentinel.dashboard` remains pure Python so the core package and CLI stay independent of Streamlit.
+
+## 2. Phase 7 Dashboard Execution Flow
+
+```text
+User Input (Text Area or UTF-8 .txt Upload <= 1 MB)
+  → Streamlit UI (app.py) / Helpers (pii_sentinel.dashboard)
+    → scan_text()
+      → create_safe_results()
+        → Summary & Charts + Masked Findings + JSON/CSV Download
+```
 
 ## 2. Phase 6 CLI Execution Flow
 

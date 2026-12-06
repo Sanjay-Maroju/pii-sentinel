@@ -22,7 +22,35 @@ PII Sentinel is a modular Python application being built incrementally to:
 - Verhoeff & Luhn checksum algorithms
 - Pytest
 - JSON and CSV
-- Streamlit (future phase)
+- Streamlit
+
+## Project Structure
+
+```text
+pii-sentinel/
+├── app.py                      # Streamlit dashboard entry point
+├── main.py                     # Minimal status entry point
+├── pyproject.toml              # Package metadata, console script, pytest config
+├── requirements.txt            # Core dependencies
+├── docs/                       # Architecture and verification documentation
+├── reports/                    # Default sanitized report output directory (.gitkeep)
+├── sample_data/                # Strictly synthetic test samples
+├── src/pii_sentinel/
+│   ├── algorithms/             # Independent Verhoeff and Luhn validators
+│   ├── detectors/              # Aadhaar, credit card, email, and mobile regex detectors
+│   ├── core/                   # Models, normalizer, scanner, risk, masking, safe results
+│   ├── reporting/              # Summary, JSON/CSV serializers, safe file writers
+│   ├── cli.py                  # argparse CLI (python -m pii_sentinel / pii-sentinel)
+│   └── dashboard.py            # Pure-Python dashboard helpers
+└── tests/                      # Unit, integration, CLI, dashboard, and security tests
+```
+
+## Detection vs. Checksum Validation
+
+- **Detection** extracts format-matching candidates from text and normalizes separators/prefixes without rejecting checksum failures.
+- **Verhoeff** validates 12-digit Aadhaar-format candidates right-to-left using the dihedral group $D_5$ multiplication, permutation, and inverse tables (detecting all single-digit and adjacent-transposition errors).
+- **Luhn (Mod-10)** validates 13–19-digit credit-card-format candidates right-to-left by doubling every second digit from the right.
+- Synthetic sample fixtures are provided in `sample_data/synthetic_samples.txt` for safe local testing.
 
 ## Current Development Status
 

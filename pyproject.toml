@@ -17,6 +17,9 @@ dev = [
     "pytest>=8.0",
 ]
 
+[project.scripts]
+pii-sentinel = "pii_sentinel.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

@@ -18,8 +18,22 @@ System layers (implemented incrementally across phases):
    Assigns application-defined risk levels, masks sensitive identifiers, and produces raw-free `SafeFinding` records.
 6. **Sanitized Reporting Layer (`pii_sentinel.reporting`)** *(Phase 5 — Implemented)*
    Generates summary statistics (`ScanSummary`), JSON reports, and CSV reports exclusively from `SafeFinding` objects, with bounded UTF-8 file writing under `reports/`.
-7. **Interfaces Layer (`main.py`, CLI, Streamlit UI)** *(Future Phase)*
-   Provides CLI and Streamlit interfaces over the core and reporting engines.
+7. **Command-Line Interface Layer (`pii_sentinel.cli`, `pii_sentinel.__main__`)** *(Phase 6 — Implemented)*
+   Provides an `argparse` CLI (`python -m pii_sentinel` / `pii-sentinel`) over the core and reporting pipelines without duplicating detection, validation, masking, or serialization logic.
+8. **Streamlit UI Layer** *(Future Phase)*
+   Provides an interactive web interface over the core and reporting engines.
+
+## 2. Phase 6 CLI Execution Flow
+
+```text
+Input (stdin or UTF-8 --input-file)
+  → CLI (pii_sentinel.cli)
+    → Unified Scanner (scan_text)
+      → Safe Results (create_safe_results)
+        → Terminal Summary / JSON / CSV Output (stdout or reports/)
+```
+
+The CLI is strictly an interface layer: it does not implement regex detection, checksum validation, masking, or custom JSON/CSV serialization independently. Raw sensitive text is never accepted as a positional CLI argument, and all output passes through `SafeFinding` before presentation or file writing.
 
 ## 2. Phase 5 Reporting Architecture & SafeFinding-Only Boundary
 

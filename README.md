@@ -33,13 +33,19 @@ PII Sentinel is a modular Python application being built incrementally to:
 - Unit test suite for both checksum algorithms
 - Architecture and project documentation
 
-**Phase 2 (Complete / In Verification):**
+**Phase 2 (Complete):**
 - Standardized `PIICandidate` dataclass (`pii_sentinel.core.models`)
 - Deterministic, type-aware `normalize_candidate` (`pii_sentinel.core.normalizer`)
 - Independent regex-based detectors (`pii_sentinel.detectors`) for `aadhaar`, `credit_card`, `email`, and `indian_mobile`
 - Unit tests for all detectors and the normalizer
 
-Future phases (unified scanner, checksum integration, risk classification, masking, reporting, CLI/Streamlit UI) are not yet implemented.
+**Phase 3 (Complete / In Verification):**
+- Unified `scan_text(text: str) -> list[ScanFinding]` scanning engine (`pii_sentinel.core.scanner`)
+- Immutable `ScanFinding` result model (`pii_sentinel.core.results`)
+- Integration of Verhoeff (for `aadhaar`) and Luhn (for `credit_card`) checksums, deterministic ordering, and overlap preservation
+- Integration tests in `tests/test_scanner.py`
+
+Future phases (risk classification, masking, reporting, CLI/Streamlit UI) are not yet implemented.
 
 ## Installation
 

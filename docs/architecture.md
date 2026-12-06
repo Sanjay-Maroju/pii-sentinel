@@ -12,38 +12,33 @@ System layers (implemented incrementally across phases):
    Standardized `PIICandidate` dataclass and deterministic, type-aware `normalize_candidate` utility.
 3. **Detection Layer (`pii_sentinel.detectors`)** *(Phase 2 — Implemented)*
    Independent regex-based candidate extractors for Aadhaar, credit card, email, and Indian mobile formats.
-4. **Validation Integration, Risk Classification & Masking Layer** *(Future Phase)*
-   Combines detector outputs with Phase 1 checksums, assigns severity/confidence levels, and redacts sensitive identifiers prior to logging or output.
-5. **Reporting & Interfaces Layer (`main.py`, JSON/CSV, Streamlit UI)** *(Future Phase)*
+4. **Unified Scanning Engine (`pii_sentinel.core.scanner`, `pii_sentinel.core.results`)** *(Phase 3 — Implemented)*
+   Integrates all four detectors with Phase 1 checksums to produce deterministically ordered `ScanFinding` records.
+5. **Risk Classification & Masking Layer** *(Future Phase)*
+   Assigns severity/confidence levels and redacts sensitive identifiers prior to logging or output.
+6. **Reporting & Interfaces Layer (`main.py`, JSON/CSV, Streamlit UI)** *(Future Phase)*
    Exports sanitized findings under `reports/` and provides CLI and Streamlit interfaces.
 
-## 2. Phase 2 Architecture
+## 2. Phase 3 Unified Scanning Architecture
 
-Phase 2 adds two independent layers without modifying Phase 1 algorithms:
+- **`ScanFinding` (`pii_sentinel.core.results`)**: Frozen dataclass pairing `candidate: PIICandidate` with `checksum_valid: bool | None`.
+  - `aadhaar`: `True` or `False` via `validate_verhoeff(candidate.normalized_value)`
+  - `credit_card`: `True` or `False` via `validate_luhn(candidate.normalized_value)`
+  - `email` and `indian_mobile`: `None` (checksum validation not applicable)
+- **`scan_text(text: str) -> list[ScanFinding]` (`pii_sentinel.core.scanner`)**:
+  1. Validates `isinstance(text, str)` (raises `TypeError` otherwise).
+  2. Invokes all four Phase 2 detectors.
+  3. Deduplicates identical `(pii_type, start, end)` entries.
+  4. Evaluates applicable Phase 1 checksums without suppressing checksum-invalid detections.
+  5. Sorts findings deterministically by `(candidate.start, candidate.end, candidate.pii_type)`.
 
-- **`pii_sentinel.core.models.PIICandidate`**: Frozen dataclass (`pii_type`, `raw_value`, `normalized_value`, `start`, `end`) using zero-based inclusive `start` and exclusive `end` indices (`text[start:end] == raw_value`).
-- **`pii_sentinel.core.normalizer.normalize_candidate(pii_type, raw_value)`**: Deterministic, type-aware normalizer that strips spaces/hyphens for numeric identifiers, preserves leading zeros, canonicalizes Indian mobile prefixes (`+91`, `91`, `0`) to 10-digit national numbers, and preserves email casing/characters.
-- **`pii_sentinel.detectors`**:
-  - `detect_aadhaar_candidates(text: str) -> list[PIICandidate]`
-  - `detect_credit_card_candidates(text: str) -> list[PIICandidate]`
-  - `detect_email_candidates(text: str) -> list[PIICandidate]`
-  - `detect_indian_mobile_candidates(text: str) -> list[PIICandidate]`
+## 3. Overlap Handling & Checksum Limitations
 
-## 3. Regex Design Decisions & Boundary Handling
+- **Overlapping classifications:** Independent detectors may match the same span under different `pii_type` labels (e.g., a 12-digit number starting with `91` such as `919876543210` matches both `aadhaar` and `indian_mobile`). `scan_text` preserves both findings and orders them deterministically rather than discarding either match.
+- **Checksum limitations:** Passing Verhoeff or Luhn verifies mathematical structure only; it never proves genuine Aadhaar issuance, active payment card status, or ownership.
 
-- **ASCII-only numeric classes (`[0-9]`)**: Avoids accidental matching of non-ASCII Unicode digits.
-- **Compound numeric boundaries (`(?<![0-9])(?<![0-9][ -]) ... (?![0-9])(?![ -][0-9])`)**: Prevents matching 12-digit Aadhaar or 10-digit mobile fragments inside longer contiguous or space/hyphen-separated numbers (such as 16-digit payment cards).
-- **Email grammar**: Uses a practical, maintainable regex supporting alphanumeric local parts, dots, underscores, hyphens, `%`, and `+` addressing, plus multi-label domains, while excluding trailing punctuation.
+## 4. Dependency Rules
 
-## 4. False-Positive & False-Negative Limitations
-
-- **Detection is not validation**: Detectors intentionally return candidates even when Verhoeff or Luhn checksums fail.
-- **Aadhaar / Mobile**: Any 12-digit sequence (or 10-digit `[6-9]`-prefixed sequence) matching the format in text—such as an order ID or synthetic reference number—will be returned as a candidate.
-- **Credit Card**: Any 13–19-digit sequence matching the grouped/contiguous pattern is returned; non-standard grouping (e.g., 2-digit chunks) is not matched.
-- **Email**: Quoted local parts, comments, IP-literal domains, and internationalized Unicode domains are outside the Phase 2 regex scope.
-
-## 5. Separation Between Detection & Validation (Dependency Rules)
-
-- `pii_sentinel.algorithms` has **zero** dependencies on `pii_sentinel.core` or `pii_sentinel.detectors`.
-- `pii_sentinel.detectors` depends only on `pii_sentinel.core` (`models` and `normalizer`) and **never** imports `pii_sentinel.algorithms`.
-- Future Phase 3+ orchestration/validation modules will consume `PIICandidate.normalized_value` from detectors and pass it to `validate_verhoeff` or `validate_luhn`.
+- `pii_sentinel.algorithms` has **zero** internal dependencies.
+- `pii_sentinel.detectors` depends only on `pii_sentinel.core.models` and `pii_sentinel.core.normalizer` (never `pii_sentinel.algorithms`).
+- `pii_sentinel.core.scanner` is the integration point that depends on `pii_sentinel.detectors`, `pii_sentinel.algorithms`, and `pii_sentinel.core.results`.

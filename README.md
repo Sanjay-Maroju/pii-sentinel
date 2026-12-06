@@ -45,13 +45,18 @@ PII Sentinel is a modular Python application being built incrementally to:
 - Integration of Verhoeff (for `aadhaar`) and Luhn (for `credit_card`) checksums, deterministic ordering, and overlap preservation
 - Integration tests in `tests/test_scanner.py`
 
-**Phase 4 (Complete / In Verification):**
+**Phase 4 (Complete):**
 - Deterministic `classify_risk` and `RiskLevel` (`pii_sentinel.core.risk`)
 - Privacy-preserving masking utilities (`pii_sentinel.core.masking`) for all four PII types
 - Raw-free `SafeFinding`, `create_safe_finding`, and `create_safe_results` (`pii_sentinel.core.safe_results`)
 - Unit tests in `tests/test_risk.py`, `tests/test_masking.py`, and `tests/test_safe_results.py`
 
-Future phases (JSON/CSV reporting, CLI, Streamlit UI) are not yet implemented.
+**Phase 5 (Complete / In Verification):**
+- Sanitized `ScanSummary` generator (`pii_sentinel.reporting.summary`)
+- Sanitized JSON and CSV report generators and safe `reports/` writers (`pii_sentinel.reporting.json_report`, `pii_sentinel.reporting.csv_report`)
+- Unit and security tests in `tests/test_summary.py`, `tests/test_json_report.py`, `tests/test_csv_report.py`, and `tests/test_reporting_security.py`
+
+Future phases (CLI and Streamlit UI) are not yet implemented.
 
 ## Installation
 

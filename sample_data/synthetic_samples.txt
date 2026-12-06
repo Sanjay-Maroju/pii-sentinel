@@ -1,0 +1,14 @@
+# Synthetic Test Samples for PII Sentinel (Phase 1)
+# All values below are strictly synthetic mathematical test vectors.
+# None of these values represent real Aadhaar numbers or real payment cards.
+
+# Verhoeff-valid synthetic numeric strings
+2363
+1428570
+758722
+0002
+
+# Luhn-valid synthetic numeric strings
+79927398713
+4532015112830366
+0000000000000042

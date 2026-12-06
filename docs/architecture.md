@@ -14,31 +14,35 @@ System layers (implemented incrementally across phases):
    Independent regex-based candidate extractors for Aadhaar, credit card, email, and Indian mobile formats.
 4. **Unified Scanning Engine (`pii_sentinel.core.scanner`, `pii_sentinel.core.results`)** *(Phase 3 — Implemented)*
    Integrates all four detectors with Phase 1 checksums to produce deterministically ordered `ScanFinding` records.
-5. **Risk Classification & Masking Layer** *(Future Phase)*
-   Assigns severity/confidence levels and redacts sensitive identifiers prior to logging or output.
+5. **Risk Classification & Privacy Masking Layer (`pii_sentinel.core.risk`, `pii_sentinel.core.masking`, `pii_sentinel.core.safe_results`)** *(Phase 4 — Implemented)*
+   Assigns application-defined risk levels, masks sensitive identifiers, and produces raw-free `SafeFinding` records.
 6. **Reporting & Interfaces Layer (`main.py`, JSON/CSV, Streamlit UI)** *(Future Phase)*
    Exports sanitized findings under `reports/` and provides CLI and Streamlit interfaces.
 
-## 2. Phase 3 Unified Scanning Architecture
+## 2. Phase 4 Risk Classification Policy
 
-- **`ScanFinding` (`pii_sentinel.core.results`)**: Frozen dataclass pairing `candidate: PIICandidate` with `checksum_valid: bool | None`.
-  - `aadhaar`: `True` or `False` via `validate_verhoeff(candidate.normalized_value)`
-  - `credit_card`: `True` or `False` via `validate_luhn(candidate.normalized_value)`
-  - `email` and `indian_mobile`: `None` (checksum validation not applicable)
-- **`scan_text(text: str) -> list[ScanFinding]` (`pii_sentinel.core.scanner`)**:
-  1. Validates `isinstance(text, str)` (raises `TypeError` otherwise).
-  2. Invokes all four Phase 2 detectors.
-  3. Deduplicates identical `(pii_type, start, end)` entries.
-  4. Evaluates applicable Phase 1 checksums without suppressing checksum-invalid detections.
-  5. Sorts findings deterministically by `(candidate.start, candidate.end, candidate.pii_type)`.
+`classify_risk(finding: ScanFinding) -> RiskLevel` maps each PII category deterministically:
 
-## 3. Overlap Handling & Checksum Limitations
+- `aadhaar` → `RiskLevel.HIGH`
+- `credit_card` → `RiskLevel.HIGH`
+- `indian_mobile` → `RiskLevel.MEDIUM`
+- `email` → `RiskLevel.MEDIUM`
 
-- **Overlapping classifications:** Independent detectors may match the same span under different `pii_type` labels (e.g., a 12-digit number starting with `91` such as `919876543210` matches both `aadhaar` and `indian_mobile`). `scan_text` preserves both findings and orders them deterministically rather than discarding either match.
-- **Checksum limitations:** Passing Verhoeff or Luhn verifies mathematical structure only; it never proves genuine Aadhaar issuance, active payment card status, or ownership.
+**Checksum Independence:** Checksum failure (`checksum_valid=False`) never lowers privacy risk, because a failed checksum does not prove that the candidate contains no sensitive data. These levels represent application-defined policies, not regulatory certifications.
 
-## 4. Dependency Rules
+## 3. Masking Policy & Masking vs. Anonymization
+
+- **Aadhaar / Credit Card / Indian Mobile:** Masks all ASCII digits except the final four using `*`, preserving separators (`" "`, `"-"`, and leading `+` on international mobile prefixes) without integer conversion.
+- **Email:** Preserves the domain; masks the local part (`1` char → `*`, `2+` chars → first character + `*` for remaining characters).
+- **Masking vs. Anonymization:** Masking is a display-level privacy technique to reduce accidental exposure in UIs, logs, and reports. It does **not** provide cryptographic protection or formal anonymization.
+
+## 4. SafeFinding Model
+
+`SafeFinding` (`pii_sentinel.core.safe_results`) is an immutable dataclass containing `pii_type`, `masked_value`, `start`, `end`, `checksum_valid`, `risk_level`, and `risk_reason`. It intentionally excludes `raw_value`, `normalized_value`, `PIICandidate`, and `ScanFinding` so raw identifiers cannot leak through attributes, `repr()`, or downstream serialization.
+
+## 5. Dependency Rules
 
 - `pii_sentinel.algorithms` has **zero** internal dependencies.
-- `pii_sentinel.detectors` depends only on `pii_sentinel.core.models` and `pii_sentinel.core.normalizer` (never `pii_sentinel.algorithms`).
-- `pii_sentinel.core.scanner` is the integration point that depends on `pii_sentinel.detectors`, `pii_sentinel.algorithms`, and `pii_sentinel.core.results`.
+- `pii_sentinel.detectors` depends only on `pii_sentinel.core.models` and `pii_sentinel.core.normalizer`.
+- `pii_sentinel.core.scanner` integrates `pii_sentinel.detectors`, `pii_sentinel.algorithms`, and `pii_sentinel.core.results`.
+- `pii_sentinel.core.safe_results` integrates `pii_sentinel.core.risk` and `pii_sentinel.core.masking` over `ScanFinding`.

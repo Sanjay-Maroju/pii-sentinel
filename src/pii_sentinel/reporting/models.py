@@ -80,9 +80,10 @@ def write_report_safely(
     if not candidate_path.is_relative_to(base_dir) or candidate_path == base_dir:
         raise ValueError("Report output_path must resolve to a file inside reports_dir.")
 
-    if candidate_path.exists():
-        raise FileExistsError("Refusing to overwrite an existing report file.")
-
     base_dir.mkdir(parents=True, exist_ok=True)
-    candidate_path.write_text(content, encoding="utf-8")
+    try:
+        with candidate_path.open("x", encoding="utf-8") as handle:
+            handle.write(content)
+    except FileExistsError:
+        raise FileExistsError("Refusing to overwrite an existing report file.") from None
     return candidate_path

@@ -28,10 +28,14 @@ System layers (implemented incrementally across phases):
 - **Summary Statistics (`ScanSummary`)**: Deterministic counts across `total_findings`, per-type counts (`aadhaar_count`, `credit_card_count`, `email_count`, `indian_mobile_count`), risk counts (`high_risk_count`, `medium_risk_count`), and checksum counts (`checksum_valid_count`, `checksum_invalid_count`, `checksum_not_applicable_count`).
 - **JSON Schema**: Contains `report_metadata` (`application`, `report_version`, timezone-aware ISO-8601 UTC `generated_at`), `summary`, and `findings`.
 - **CSV Columns**: `pii_type,masked_value,start,end,checksum_valid,risk_level,risk_reason` with lowercase `"true"` / `"false"` / `""` (empty) for `checksum_valid`.
-- **Safe File Writing**: `write_json_report` and `write_csv_report` enforce path containment within `reports/` (default), UTF-8 encoding, and non-overwrite (`FileExistsError`).
+- **Safe File Writing**: `write_json_report` and `write_csv_report` enforce path containment within `reports/` (default), UTF-8 encoding, and exclusive file creation (`open("x")`) to prevent overwriting existing reports (`FileExistsError`).
 
-## 3. Privacy Guarantees & Limitations
+## 3. SafeFinding Trust Boundary & Privacy Guarantees
 
+- **Supported Pipeline**: `scan_text()` → `create_safe_results()` → JSON/CSV reporting.
+- **Sanitized Reporting Input Model**: `SafeFinding` is the required input model for `pii_sentinel.reporting`. Callers must construct `SafeFinding` instances through `create_safe_finding()` or `create_safe_results()`.
+- **Internal Trust-Boundary Assumption**: Python dataclass type validation (`isinstance(item, SafeFinding)`) enforces schema type only; it cannot cryptographically or structurally prove that a manually constructed `SafeFinding` contains masked data. This is an internal trust-boundary assumption, not a cryptographic guarantee.
+- **Explicit Allowlist Serialization**: JSON and CSV generators explicitly serialize only the 7 permitted `SafeFinding` fields without unrestricted `asdict()`.
 - Original scanned text, `raw_value`, and `normalized_value` are never accepted or serialized by `pii_sentinel.reporting`.
 - Reporting functions remain independent of CLI and Streamlit UI layers.
 - Masking reduces display exposure in reports but is not cryptographic anonymization.
